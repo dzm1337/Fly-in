@@ -168,8 +168,19 @@ class Parser:
                     self._validate_metadata_block(
                         metadata_items, "hub", line_num
                     )
-                print(f"{zone_params} | {metadata_items}")
+
                 zone = Zone(zone_params[0], coords)
+                if metadata_items:
+                    meta_dict = {}
+                    for item in metadata_items:
+                        k, v = item.split("=", 1)
+                        meta_dict[k] = v
+                    zone.apply_metadata(meta_dict)
+
+                is_start = (param_name == "start_hub")
+                is_end = (param_name == "end_hub")
+
+                self.graph.add_zone(zone, is_start, is_end)
                 
 
             elif param_name == "connection":
@@ -203,6 +214,10 @@ class Parser:
                     self._validate_metadata_block(
                         metadata_items, "connection", line_num
                     )
+                self.graph.add_adjacency(z1, z2)
+        
+    def print_zones(self):
+        return self.graph.get_zones, self.graph.get_adjacency_list
 
 
 if __name__ == "__main__":
@@ -214,8 +229,7 @@ if __name__ == "__main__":
     )
     try:
         parser = Parser(path_to_file)
-        parser._assure_params()
-        print("SUCCESS!")
+        parser.print_zones()
     except (ValueError, KeyError) as e:
         print(e)
         exit(1)

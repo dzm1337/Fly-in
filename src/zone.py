@@ -10,7 +10,7 @@ class Zone:
     def apply_metadata(self, metadata: dict) -> None:
         if "zone" in metadata:
             self.zone_type = metadata["zone"]
-        elif "color" in metadata:
+        if "color" in metadata:
             self.zone_type = metadata["color"]
-        elif "max_drones" in metadata:
+        if "max_drones" in metadata:
             self.zone_type = int(metadata["max_drones"])
