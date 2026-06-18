@@ -1,0 +1,31 @@
+from zone import Zone
+
+
+class Graph:
+    def __init__(self, nb_drones: int) -> None:
+        self.nb_drones = nb_drones
+
+        self.zones = {}
+        self.adjacency_list = {}
+
+        self.end_zone = None
+        self.start_zone = None
+
+    def add_zone(
+        self, zone: Zone, is_start: bool = False, is_end: bool = False
+    ) -> None:
+        self.zones[zone.name] = zone
+        self.adjacency_list[zone.name] = []
+
+        if is_start:
+            self.start_zone = zone
+        if is_end:
+            self.end_zone = zone
+
+    def add_adjacency(
+        self, z1_name: str, z2_name: str, max_link_capacity: int
+    ) -> None:
+        if z1_name in self.adjacency_list and z2_name in self.adjacency_list:
+            self.adjacency_list[z1_name].append(z2_name)
+            self.adjacency_list[z2_name].append(z1_name)
+        # max_link_capacity i'll implement later...

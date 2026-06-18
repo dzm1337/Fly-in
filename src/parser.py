@@ -1,9 +1,10 @@
 import re
 from pathlib import Path
+from zone import Zone
+from graph import Graph
 
 
 class Parser:
-
     def __init__(self, path_to_file: str) -> None:
         self.path_to_file = path_to_file
         self.valid_zone_names = ("normal", "blocked", "restricted", "priority")
@@ -15,6 +16,8 @@ class Parser:
         )
         self.start_coords = None
         self.end_coords = None
+        self.graph = None
+        self.zone = None
 
     def _retrieve_content(self) -> list[tuple[int, str]]:
         cleaned: list[tuple[int, str]] = []
@@ -79,7 +82,9 @@ class Parser:
                 self._int_conversion(key, value, line_num)
 
     def _validate_bounds(self, content: list[tuple[int, str]]) -> None:
-        start_hub = sum(1 if "start_hub:" in line else 0 for _, line in content)
+        start_hub = sum(
+            1 if "start_hub:" in line else 0 for _, line in content
+        )
         end_hub = sum(1 if "end_hub:" in line else 0 for _, line in content)
 
         if start_hub != 1 or end_hub != 1:
@@ -103,14 +108,17 @@ class Parser:
                     f"ERROR: line {line_num} — Every parameter must contain ':'"
                 )
 
-            param_name, param_value = [x.strip() for x in content.split(":", 1)]
+            param_name, param_value = [
+                x.strip() for x in content.split(":", 1)
+            ]
 
             if line_num == lines[0][0]:
                 if param_name != "nb_drones":
                     raise ValueError(
                         f"ERROR: line {line_num} — Invalid name for parameter nb_drones [ {param_name} ]"
                     )
-                self._int_conversion("nb_drones", param_value, line_num)
+                nb_drones = self._int_conversion("nb_drones", param_value, line_num)
+                self.graph = Graph(nb_drones)
                 continue
 
             clean_value = param_value.replace("[", "").replace("]", "")
@@ -133,8 +141,12 @@ class Parser:
                         f"ERROR: line {line_num} — Each zone must have a unique name. Duplicate detected: [ {name} ]"
                     )
 
-                x = self._int_conversion("coordinates", zone_params[1], line_num)
-                y = self._int_conversion("coordinates", zone_params[2], line_num)
+                x = self._int_conversion(
+                    "coordinates", zone_params[1], line_num
+                )
+                y = self._int_conversion(
+                    "coordinates", zone_params[2], line_num
+                )
                 zone_names.append(name)
 
                 coords = (x, y)
@@ -153,7 +165,12 @@ class Parser:
                     )
 
                 if metadata_items:
-                    self._validate_metadata_block(metadata_items, "hub", line_num)
+                    self._validate_metadata_block(
+                        metadata_items, "hub", line_num
+                    )
+                print(f"{zone_params} | {metadata_items}")
+                zone = Zone(zone_params[0], coords)
+                
 
             elif param_name == "connection":
                 if not all_parts:
