@@ -1,8 +1,7 @@
 class Zone:
-    def __init__(self, name: str, x: int, y: int) -> None:
+    def __init__(self, name: str, coords: tuple[int, int]) -> None:
         self.name = name
-        self.x = x
-        self.y = y
+        self.coords = coords
 
         self.zone_type = "normal"
         self.color = "none"
