@@ -1,5 +1,9 @@
-import heapq
 from src.graph import Graph
-from src.zone import Zone
+
 
 class Dijkstra:
+    def __init__(self, graph: Graph) -> None:
+        self.graph = graph
+
+    def run(self) -> list[str]:
+        pass
