@@ -1,6 +1,7 @@
-from src.visualizer import run_visualizer
 from pathlib import Path
+
 from src.parser import Parser
+
 
 def main():
     path_to_file = (
@@ -12,11 +13,27 @@ def main():
     try:
         parser = Parser(path_to_file)
         parser.assure_params()
-        run_visualizer(parser.graph)
+        graph = parser.graph
+        zones = graph.get_zones()
+        adjacency = graph.get_adjacency_list()
+        print("-=-=-= Zones -=-=-=")
+        print()
+
+        print(zones)
+
+        print()
+        print("-=-=-= Adjacency List -=-=-=")
+        print()
+
+        for connection, possible_adjacency in adjacency.items():
+            print(f"{connection} | {possible_adjacency}")
+
+        print()
         print("SUCCESS!")
     except (ValueError, KeyError) as e:
         print(e)
         exit(1)
+
 
 if __name__ == "__main__":
     main()
