@@ -11,6 +11,18 @@ class Zone:
         if "zone" in metadata:
             self.zone_type = metadata["zone"]
         if "color" in metadata:
-            self.zone_type = metadata["color"]
+            self.color = metadata["color"]
         if "max_drones" in metadata:
-            self.zone_type = int(metadata["max_drones"])
+            self.max_drones = int(metadata["max_drones"])
+
+    def get_cost(self) -> int:
+        if self.zone_type == "blocked":
+            return float("inf")
+        if self.zone_type == "restricted":
+            return 2
+        return 1  # normal, priority
+
+    def __repr__(self) -> str:
+        return (
+            f"{self.name}, {self.coords}, {self.zone_type} | {self.get_cost()}"
+        )
