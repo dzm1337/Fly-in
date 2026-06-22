@@ -1,12 +1,16 @@
 import re
-from pathlib import Path
-from src.zone import Zone
+
 from src.graph import Graph
+from src.map_config import MapConfig
+from src.zone import Zone
 
 
 class Parser:
-    def __init__(self, path_to_file: str) -> None:
-        self.path_to_file = path_to_file
+    def __init__(self, path: str) -> None:
+        self.config = MapConfig(path)
+        self.graph: Graph | None = None
+        self.start_coords = None
+        self.end_coords = None
         self.valid_zone_names = ("normal", "blocked", "restricted", "priority")
         self.valid_metadata_names = (
             "zone",
@@ -14,24 +18,150 @@ class Parser:
             "max_link_capacity",
             "max_drones",
         )
-        self.start_coords = None
-        self.end_coords = None
-        self.graph = None
-        self.zone = None
 
-    def _retrieve_content(self) -> list[tuple[int, str]]:
-        cleaned: list[tuple[int, str]] = []
-        try:
-            with open(self.path_to_file, "r", encoding="utf-8") as file:
-                for i, line in enumerate(file, 1):
-                    line = line.strip()
-                    if not line or line.startswith("#"):
-                        continue
-                    cleaned.append((i, line))
-            return cleaned
-        except (FileNotFoundError, PermissionError) as e:
-            print(e)
-            exit(1)
+    def assure_params(self) -> None:
+        lines = self.config.load()
+        zone_names: list[str] = []
+        valid_connections: list[tuple[str, str]] = []
+
+        if not lines:
+            raise ValueError("ERROR: The map file is empty.")
+
+        self._validate_bounds(lines)
+
+        for line_num, content in lines:
+            param_name, param_value = MapConfig.split_line(line_num, content)
+
+            if line_num == lines[0][0]:
+                self._handle_nb_drones(param_name, param_value, line_num)
+                continue
+
+            if param_name in ("hub", "start_hub", "end_hub"):
+                self._handle_hub(param_name, param_value, line_num, zone_names)
+            elif param_name == "connection":
+                self._handle_connection(
+                    param_value, line_num, zone_names, valid_connections
+                )
+            else:
+                raise KeyError(
+                    f"ERROR: line {line_num} — Unknown parameter '{param_name}'"
+                )
+
+    # -=-=- Handlers -=-=-=
+
+    def _handle_nb_drones(
+        self, param_name: str, param_value: str, line_num: int
+    ) -> None:
+        if param_name != "nb_drones":
+            raise ValueError(
+                f"ERROR: line {line_num} — Invalid name for parameter nb_drones [ {param_name} ]"
+            )
+        nb_drones = self._int_conversion("nb_drones", param_value, line_num)
+        self.graph = Graph()
+        self.graph.add_drones(nb_drones)
+
+    def _handle_hub(
+        self,
+        param_name: str,
+        param_value: str,
+        line_num: int,
+        zone_names: list[str],
+    ) -> None:
+        parts = self._clean_parts(param_value)
+        if len(parts) < 3:
+            raise ValueError(
+                f"ERROR: line {line_num} — Missing required fields for hub. Expected: <name> <x> <y>"
+            )
+        name, x_raw, y_raw = parts[0], parts[1], parts[2]
+        metadata_items = parts[3:]
+
+        self._validate_zone_name(name, line_num)
+
+        if name in zone_names:
+            raise KeyError(
+                f"ERROR: line {line_num} — Duplicate zone name: '{name}'"
+            )
+
+        x = self._int_conversion("coordinates", x_raw, line_num)
+        y = self._int_conversion("coordinates", y_raw, line_num)
+        coords = (x, y)
+
+        if param_name == "start_hub":
+            self.start_coords = coords
+        elif param_name == "end_hub":
+            self.end_coords = coords
+
+        if (
+            self.start_coords
+            and self.end_coords
+            and self.start_coords == self.end_coords
+        ):
+            raise ValueError(
+                f"ERROR: line {line_num} — start_hub and end_hub can not have the same coordinates"
+            )
+
+        if metadata_items:
+            self._validate_metadata_block(metadata_items, "hub", line_num)
+
+        zone = Zone(name, coords)
+        if metadata_items:
+            meta_dict = {}
+            for item in metadata_items:
+                k, v = item.split("=", 1)
+                meta_dict[k] = v
+            zone.apply_metadata(meta_dict)
+
+        zone_names.append(name)
+
+        self.graph.add_zone(
+            zone,
+            is_start=(param_name == "start_hub"),
+            is_end=(param_name == "end_hub"),
+        )
+
+    def _handle_connection(
+        self,
+        param_value: str,
+        line_num: int,
+        zone_names: list[str],
+        valid_connections: list[tuple[str, str]],
+    ) -> None:
+        parts = self._clean_parts(param_value)
+        if not parts:
+            raise ValueError(
+                f"ERROR: line {line_num} — Missing connection definition."
+            )
+
+        connection_str = parts[0]
+        metadata_items = parts[1:]
+
+        if "-" not in connection_str:
+            raise KeyError(
+                f"ERROR: line {line_num} — Connection must use '-': <zone1>-<zone2>"
+            )
+
+        z1, z2 = connection_str.split("-", maxsplit=1)
+
+        if z1 not in zone_names or z2 not in zone_names:
+            raise KeyError(
+                f"ERROR: line {line_num} — Connection references undefined zone: '{connection_str}'"
+            )
+
+        conn_tuple = tuple(sorted([z1, z2]))
+        if conn_tuple in valid_connections:
+            raise KeyError(
+                f"ERROR: line {line_num} — The same connection must not appear more than once [ {connection_str} ]"
+            )
+
+        if metadata_items:
+            self._validate_metadata_block(
+                metadata_items, "connection", line_num
+            )
+
+        valid_connections.append(conn_tuple)
+        self.graph.add_adjacency(z1, z2)
+
+    # -=-=- Validators -=-=-=
 
     def _int_conversion(self, label: str, value: str, line_num: int) -> int:
         try:
@@ -51,14 +181,14 @@ class Parser:
             )
 
     def _validate_metadata_block(
-        self, metadata_items: list[str], type_metadata: str, line_num: int
+        self, items: list[str], type_metadata: str, line_num: int
     ) -> None:
         if type_metadata not in ("hub", "connection"):
             raise ValueError(
                 f"ERROR: line {line_num} — Invalid name for metadata block type '{type_metadata}'."
             )
 
-        for item in metadata_items:
+        for item in items:
             if "=" not in item:
                 raise ValueError(
                     f"ERROR: line {line_num} — Metadata block must be syntactically valid (key=value) [ {item} ]."
@@ -86,7 +216,9 @@ class Parser:
                 self._int_conversion(key, value, line_num)
 
     def _validate_bounds(self, content: list[tuple[int, str]]) -> None:
-        start_hub = sum(1 if "start_hub:" in line else 0 for _, line in content)
+        start_hub = sum(
+            1 if "start_hub:" in line else 0 for _, line in content
+        )
         end_hub = sum(1 if "end_hub:" in line else 0 for _, line in content)
 
         if start_hub != 1 or end_hub != 1:
@@ -94,118 +226,5 @@ class Parser:
                 f"ERROR: Invalid amount for parameter(s) StartHub [{start_hub}] | EndHub [{end_hub}]. Exactly 1 of each required."
             )
 
-    def assure_params(self) -> None:
-        lines = self._retrieve_content()
-        zone_names: list[str] = []
-        valid_connections: list[tuple[str, str]] = []
-
-        if not lines:
-            raise ValueError("ERROR: The map file is empty.")
-
-        self._validate_bounds(lines)
-
-        for line_num, content in lines:
-            if ":" not in content:
-                raise KeyError(
-                    f"ERROR: line {line_num} — Every parameter must contain ':'"
-                )
-
-            param_name, param_value = [x.strip() for x in content.split(":", 1)]
-
-            if line_num == lines[0][0]:
-                if param_name != "nb_drones":
-                    raise ValueError(
-                        f"ERROR: line {line_num} — Invalid name for parameter nb_drones [ {param_name} ]"
-                    )
-                nb_drones = self._int_conversion("nb_drones", param_value, line_num)
-                self.graph = Graph()
-                self.graph.add_drones(nb_drones)
-                continue
-
-            clean_value = param_value.replace("[", "").replace("]", "")
-            all_parts = clean_value.split()
-
-            if param_name in ("hub", "start_hub", "end_hub"):
-                if len(all_parts) < 3:
-                    raise ValueError(
-                        f"ERROR: line {line_num} — Missing required fields for hub. Expected: <name> <x> <y>"
-                    )
-
-                zone_params = all_parts[:3]
-                metadata_items = all_parts[3:]
-
-                name = zone_params[0]
-                self._validate_zone_name(name, line_num)
-
-                if name in zone_names:
-                    raise KeyError(
-                        f"ERROR: line {line_num} — Each zone must have a unique name. Duplicate detected: [ {name} ]"
-                    )
-
-                x = self._int_conversion("coordinates", zone_params[1], line_num)
-                y = self._int_conversion("coordinates", zone_params[2], line_num)
-                zone_names.append(name)
-
-                coords = (x, y)
-                if param_name == "start_hub":
-                    self.start_coords = coords
-                elif param_name == "end_hub":
-                    self.end_coords = coords
-
-                if (
-                    self.start_coords
-                    and self.end_coords
-                    and self.start_coords == self.end_coords
-                ):
-                    raise ValueError(
-                        f"ERROR: line {line_num} — start_hub and end_hub can not have the same coordinates"
-                    )
-
-                if metadata_items:
-                    self._validate_metadata_block(metadata_items, "hub", line_num)
-
-                zone = Zone(zone_params[0], coords)
-                if metadata_items:
-                    meta_dict = {}
-                    for item in metadata_items:
-                        k, v = item.split("=", 1)
-                        meta_dict[k] = v
-                    zone.apply_metadata(meta_dict)
-
-                is_start = param_name == "start_hub"
-                is_end = param_name == "end_hub"
-
-                self.graph.add_zone(zone, is_start, is_end)
-
-            elif param_name == "connection":
-                if not all_parts:
-                    raise ValueError(
-                        f"ERROR: line {line_num} — Missing target links for connection parameter."
-                    )
-
-                connection_names = all_parts[0]
-                metadata_items = all_parts[1:]
-
-                if "-" not in connection_names:
-                    raise KeyError(
-                        f"ERROR: line {line_num} — Connections must linked with '-': <zone1>-<zone2>"
-                    )
-
-                z1, z2 = connection_names.split("-", 1)
-                if z1 not in zone_names or z2 not in zone_names:
-                    raise KeyError(
-                        f"ERROR: line {line_num} — Connection references undefined zone: {connection_names}"
-                    )
-
-                conn_tuple = tuple(sorted([z1, z2]))
-                if conn_tuple in valid_connections:
-                    raise KeyError(
-                        f"ERROR: line {line_num} — The same connection must not appear more than once [ {connection_names} ]"
-                    )
-                valid_connections.append(conn_tuple)
-
-                if metadata_items:
-                    self._validate_metadata_block(
-                        metadata_items, "connection", line_num
-                    )
-                self.graph.add_adjacency(z1, z2)
+    def _clean_parts(self, parts: str) -> list[str]:
+        return parts.replace("[", "").replace("]", "").split()
