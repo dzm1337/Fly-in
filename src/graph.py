@@ -3,16 +3,17 @@ from src.zone import Zone
 
 class Graph:
     def __init__(self) -> None:
-        self.nb_drones = 0 
+        self.nb_drones = 0
 
         self.zones = {}
         self.adjacency_list = {}
 
         self.end_zone = None
         self.start_zone = None
+        self.connections = {}
 
     def add_drones(self, nb_drones: int) -> None:
-        self.nb_drones = nb_drones 
+        self.nb_drones = nb_drones
 
     def add_zone(
         self, zone: Zone, is_start: bool = False, is_end: bool = False
@@ -31,7 +32,8 @@ class Graph:
         if z1_name in self.adjacency_list and z2_name in self.adjacency_list:
             self.adjacency_list[z1_name].append(z2_name)
             self.adjacency_list[z2_name].append(z1_name)
-        # max_link_capacity i'll implement later...
+            self.connections[(z1_name, z2_name)] = max_link_capacity
+            self.connections[(z2_name, z1_name)] = max_link_capacity
 
     def get_zones(self) -> dict[str, Zone]:
         return self.zones
