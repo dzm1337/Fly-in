@@ -21,8 +21,3 @@ class Zone:
         if self.zone_type == "restricted":
             return 2
         return 1  # normal, priority
-
-    def __repr__(self) -> str:
-        return (
-            f"{self.name}, {self.coords}, {self.zone_type} | {self.get_cost()}"
-        )

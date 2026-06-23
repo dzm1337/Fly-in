@@ -1,5 +1,5 @@
 from pathlib import Path
-
+from src.algorithm import Dijkstra
 from src.parser import Parser
 
 
@@ -29,7 +29,11 @@ def main():
             print(f"{connection} | {possible_adjacency}")
 
         print()
+
+        dijkstra = Dijkstra(graph)
         print("SUCCESS!")
+        print()
+        dijkstra.run()
     except (ValueError, KeyError) as e:
         print(e)
         exit(1)
