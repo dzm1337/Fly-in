@@ -47,8 +47,6 @@ class Parser:
                     f"ERROR: line {line_num} — Unknown parameter '{param_name}'"
                 )
 
-    # -=-=- Handlers -=-=-=
-
     def _handle_nb_drones(
         self, param_name: str, param_value: str, line_num: int
     ) -> None:
@@ -153,15 +151,24 @@ class Parser:
                 f"ERROR: line {line_num} — The same connection must not appear more than once [ {connection_str} ]"
             )
 
+        max_cap = 1
+
         if metadata_items:
             self._validate_metadata_block(
                 metadata_items, "connection", line_num
             )
-
+            meta_dict = {}
+            for items in metadata_items:
+                k, v = items.split("=", 1)
+                meta_dict[k] = v
+            if "max_link_capacity" in meta_dict:
+                max_cap = self._int_conversion(
+                    "max_link_capacity",
+                    meta_dict["max_link_capacity"],
+                    line_num,
+                )
+        self.graph.add_adjacency(z1, z2, max_cap)
         valid_connections.append(conn_tuple)
-        self.graph.add_adjacency(z1, z2)
-
-    # -=-=- Validators -=-=-=
 
     def _int_conversion(self, label: str, value: str, line_num: int) -> int:
         try:

@@ -3,14 +3,14 @@ from src.zone import Zone
 
 class Graph:
     def __init__(self) -> None:
-        self.nb_drones = 0
+        self.nb_drones: int = 0
 
-        self.zones = {}
-        self.adjacency_list = {}
+        self.zones: dict[str, Zone] = {}
+        self.adjacency_list: dict[str, list[str]] = {}
 
-        self.end_zone = None
-        self.start_zone = None
-        self.connections = {}
+        self.end_zone: Zone | None = None
+        self.start_zone: Zone | None = None
+        self.connections: dict[tuple[str, str], int] = {}
 
     def add_drones(self, nb_drones: int) -> None:
         self.nb_drones = nb_drones

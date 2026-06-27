@@ -1,7 +1,6 @@
 class MapConfig:
     def __init__(self, path: str):
         self.path = path
-        self.lines = list[tuple[int, str]]
 
     def load(self) -> list[tuple[int, str]]:
         result = []
@@ -17,7 +16,7 @@ class MapConfig:
             exit(1)
 
     @staticmethod
-    def split_line(line_num: int, content: str) -> tuple[int, str]:
+    def split_line(line_num: int, content: str) -> tuple[str, int]:
         if ":" not in content:
             raise KeyError(
                 f"ERROR: line {line_num} — Every parameter must contain ':'"

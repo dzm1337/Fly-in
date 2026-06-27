@@ -15,7 +15,7 @@ class Zone:
         if "max_drones" in metadata:
             self.max_drones = int(metadata["max_drones"])
 
-    def get_cost(self) -> int:
+    def get_cost(self) -> int | float:
         if self.zone_type == "blocked":
             return float("inf")
         if self.zone_type == "restricted":
