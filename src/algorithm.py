@@ -1,5 +1,6 @@
 import heapq
 from collections import defaultdict
+
 from src.graph import Graph
 from src.simulation import Simulation
 
@@ -14,31 +15,36 @@ class PathFinder:
         self.start = graph.start_zone.name
         self.end = graph.end_zone.name
         self._cache: dict = {}
+        self.zones = self.graph.get_zones()
 
     def _path_cost(self, path: list[str]) -> int:
         key = ("cost", tuple(path))
         if key not in self._cache:
-            zones = self.graph.get_zones()
-            self._cache[key] = sum(int(zones[n].get_cost()) for n in path[1:])
+            self._cache[key] = sum(
+                int(self.zones[n].get_cost()) for n in path[1:]
+            )
         return self._cache[key]
 
     def _priority_count(self, path: list[str]) -> int:
         key = ("prio", tuple(path))
         if key not in self._cache:
-            zones = self.graph.get_zones()
-            self._cache[key] = sum(1 for n in path if zones[n].zone_type == "priority")
+            self._cache[key] = sum(
+                1 for n in path if self.zones[n].zone_type == "priority"
+            )
         return self._cache[key]
 
     def _path_capacity(self, path: list[str]) -> int:
         key = ("cap", tuple(path))
         if key not in self._cache:
-            zones = self.graph.get_zones()
             limit = 10**9
             for name in path:
                 if name not in (self.start, self.end):
-                    limit = min(limit, zones[name].max_drones)
+                    limit = min(limit, self.zones[name].max_drones)
             for i in range(len(path) - 1):
-                limit = min(limit, self.graph.connections.get((path[i], path[i + 1]), 1))
+                limit = min(
+                    limit,
+                    self.graph.connections.get((path[i], path[i + 1]), 1),
+                )
             self._cache[key] = 1 if limit == 10**9 else limit
         return self._cache[key]
 
@@ -63,7 +69,6 @@ class PathFinder:
         self, path: list[str], other_paths: list[list[str]]
     ) -> int:
         """capacity considering shared bottlenecks with competing paths."""
-        zones = self.graph.get_zones()
         all_paths = other_paths + [path]
         shared_nodes = self._find_shared_nodes(all_paths)
         shared_edges = self._find_shared_edges(all_paths)
@@ -72,7 +77,7 @@ class PathFinder:
 
         for node in path:
             if node not in (self.start, self.end):
-                cap = zones[node].max_drones
+                cap = self.zones[node].max_drones
                 if node in shared_nodes:
                     cap = max(1, cap // shared_nodes[node])
                 min_cap = min(min_cap, cap)
@@ -90,7 +95,9 @@ class PathFinder:
 
         return 1 if min_cap == 10**9 else min_cap
 
-    def _rebuild(self, previous: dict[str, str], start: str, end: str) -> list[str]:
+    def _rebuild(
+        self, previous: dict[str, str], start: str, end: str
+    ) -> list[str]:
         path = [end]
         current = end
         while current != start:
@@ -105,13 +112,12 @@ class PathFinder:
         blocked_nodes: set[str] | None = None,
         blocked_edges: set[tuple[str, str]] | None = None,
     ) -> list[str] | None:
-        zones = self.graph.get_zones()
         adjacency = self.graph.get_adjacency_list()
         banned_nodes = blocked_nodes or set()
         banned_edges = blocked_edges or set()
 
-        dist: dict[str, float] = {name: float("inf") for name in zones}
-        best_priority: dict[str, int] = {name: -1 for name in zones}
+        dist: dict[str, float] = {name: float("inf") for name in self.zones}
+        best_priority: dict[str, int] = {name: -1 for name in self.zones}
         previous: dict[str, str] = {}
 
         dist[start] = 0.0
@@ -126,22 +132,31 @@ class PathFinder:
                 break
             if current_cost > dist[current]:
                 continue
-            if current_cost == dist[current] and current_priority < best_priority[current]:
+            if (
+                current_cost == dist[current]
+                and current_priority < best_priority[current]
+            ):
                 continue
 
             for neighbor in adjacency.get(current, []):
                 if neighbor in banned_nodes and neighbor not in (start, end):
                     continue
-                if (current, neighbor) in banned_edges or (neighbor, current) in banned_edges:
+                if (current, neighbor) in banned_edges or (
+                    neighbor,
+                    current,
+                ) in banned_edges:
                     continue
-                if zones[neighbor].zone_type == "blocked":
+                if self.zones[neighbor].zone_type == "blocked":
                     continue
 
-                next_cost = current_cost + zones[neighbor].get_cost()
-                next_priority = current_priority + (1 if zones[neighbor].zone_type == "priority" else 0)
+                next_cost = current_cost + self.zones[neighbor].get_cost()
+                next_priority = current_priority + (
+                    1 if self.zones[neighbor].zone_type == "priority" else 0
+                )
 
                 if next_cost < dist[neighbor] or (
-                    next_cost == dist[neighbor] and next_priority > best_priority[neighbor]
+                    next_cost == dist[neighbor]
+                    and next_priority > best_priority[neighbor]
                 ):
                     dist[neighbor] = next_cost
                     best_priority[neighbor] = next_priority
@@ -177,7 +192,9 @@ class PathFinder:
 
                 blocked_nodes = set(root_path[:-1])
 
-                spur_path = self._dijkstra(spur_node, self.end, blocked_nodes, blocked_edges)
+                spur_path = self._dijkstra(
+                    spur_node, self.end, blocked_nodes, blocked_edges
+                )
                 if spur_path is None:
                     continue
 
@@ -189,12 +206,14 @@ class PathFinder:
                 if any(p == total_path for _, _, _, p in candidates):
                     continue
 
-                candidates.append((
-                    self._path_cost(total_path),
-                    -self._priority_count(total_path),
-                    len(total_path),
-                    total_path,
-                ))
+                candidates.append(
+                    (
+                        self._path_cost(total_path),
+                        -self._priority_count(total_path),
+                        len(total_path),
+                        total_path,
+                    )
+                )
 
             if not candidates:
                 break
@@ -205,13 +224,18 @@ class PathFinder:
         return shortest_paths
 
     def _projected_finish(
-        self, path: list[str], drones_on_path: int, other_paths: list[list[str]]
+        self,
+        path: list[str],
+        drones_on_path: int,
+        other_paths: list[list[str]],
     ) -> int:
         capacity = self._calculate_contentious_capacity(path, other_paths)
         waves = (drones_on_path + capacity - 1) // capacity
         return self._path_cost(path) + waves - 1
 
-    def _assign(self, paths: list[list[str]], drone_count: int) -> list[list[str]]:
+    def _assign(
+        self, paths: list[list[str]], drone_count: int
+    ) -> list[list[str]]:
         counts = [0] * len(paths)
 
         for _ in range(drone_count):
@@ -220,7 +244,11 @@ class PathFinder:
 
             for index, path in enumerate(paths):
                 candidate_count = counts[index] + 1
-                competing = [paths[i] for i in range(len(paths)) if i != index and counts[i] > 0]
+                competing = [
+                    paths[i]
+                    for i in range(len(paths))
+                    if i != index and counts[i] > 0
+                ]
 
                 key = (
                     self._projected_finish(path, candidate_count, competing),
@@ -286,7 +314,11 @@ class PathFinder:
                     trial[drone_idx] = candidate[:]
 
                     trial_score = self._score(trial)
-                    trial_key = (trial_score, self._total_cost(trial), -self._total_priority(trial))
+                    trial_key = (
+                        trial_score,
+                        self._total_cost(trial),
+                        -self._total_priority(trial),
+                    )
 
                     if trial_key < best_key:
                         assigned = trial
@@ -309,10 +341,13 @@ class PathFinder:
         try swapping pairs of drones across all candidate combos.
         """
         best_score = self._score(assigned)
-        best_key = (best_score, self._total_cost(assigned), -self._total_priority(assigned))
+        best_key = (
+            best_score,
+            self._total_cost(assigned),
+            -self._total_priority(assigned),
+        )
 
         n = len(assigned)
-        # Only test first 6 drones x first 3 candidates to keep it bounded
         drone_range = range(min(10, n))
         cand_slice = candidates[:3]
 
@@ -330,7 +365,11 @@ class PathFinder:
                         trial[j] = pj[:]
 
                         trial_score = self._score(trial)
-                        trial_key = (trial_score, self._total_cost(trial), -self._total_priority(trial))
+                        trial_key = (
+                            trial_score,
+                            self._total_cost(trial),
+                            -self._total_priority(trial),
+                        )
 
                         if trial_key < best_key:
                             assigned = trial
@@ -347,25 +386,17 @@ class PathFinder:
         if not candidates:
             raise ValueError("ERROR: No valid path from start to end.")
 
-        candidates.sort(key=lambda p: (self._path_cost(p), -self._priority_count(p), len(p)))
-
-        print("=" * 55)
-        print("  PATHFINDING")
-        print("=" * 55)
-        print(f"\n  Candidate paths: {len(candidates)}")
-        for i, path in enumerate(candidates, start=1):
-            print(
-                f"    P{i}: cost={self._path_cost(path)} "
-                f"cap={self._path_capacity(path)} "
-                f"prio={self._priority_count(path)}"
+        candidates.sort(
+            key=lambda p: (
+                self._path_cost(p),
+                -self._priority_count(p),
+                len(p),
             )
-            print(f"{'-> '.join(path)}")
+        )
+
         assigned = self._assign(candidates, drone_count)
         initial_score = self._score(assigned)
         assigned, local_score = self._local_search(assigned, candidates)
         assigned, final_score = self._pair_swap(assigned, candidates)
-        print(f"\n Final Score: {final_score} turns")
-        print("=" * 55)
-    
 
         return assigned

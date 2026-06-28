@@ -1,5 +1,5 @@
-import argparse
 import sys
+from argparse import ArgumentParser
 from pathlib import Path
 
 from src.algorithm import PathFinder
@@ -61,31 +61,26 @@ def pick_map() -> Path:
             sys.exit(0)
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="FLY-IN - Drone Routing Simulator"
-    )
+def parse_args():
+    parser = ArgumentParser(description="FLY-IN - Drone Routing Simulator")
     parser.add_argument(
-        "map",
-        nargs="?",
-        help="Path to map file",
-    )
-    parser.add_argument(
-        "--no_visualizer",
+        "--no-visualizer",
         action="store_true",
         help="Run simulation without lauching the visualizer",
     )
+    parser.add_argument(
+        "--no-output",
+        action="store_true",
+        help="Do not display the file path output",
+    )
+    return parser.parse_args()
+
 
 def main() -> None:
     """Program entry point."""
     args = parse_args()
-
-    if args.map:
-        path_to_file = Path(args.map)
-    else:
-        path_to_file = pick_map()
-
     try:
+        path_to_file = pick_map()
         parser = Parser(path_to_file)
         parser.assure_params()
 
@@ -99,7 +94,11 @@ def main() -> None:
 
         simulation = Simulation(graph, drone_paths)
         simulation.run()
-        simulation.print_output()
+
+        if not args.no_output:
+            print("-=" * 45)
+            simulation.print_output()
+            print("-=" * 45)
 
         if not args.no_visualizer:
             print("Starting visualizer...")

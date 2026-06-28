@@ -45,7 +45,7 @@ class Simulation:
 
         self.turns = [dict(drone_positions)]
 
-        for _ in range(1000):
+        for _ in range(100):
             if len(delivered) == drone_count:
                 break
 

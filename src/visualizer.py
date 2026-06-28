@@ -44,7 +44,7 @@ class Visualizer:
             (self.WIDTH, self.HEIGHT),
             pygame.RESIZABLE,
         )
-        pygame.display.set_caption("FLY-IN  —  Pokemon Routing Visualiser")
+        pygame.display.set_caption("FLY-IN  —  Pokemon Visualiser")
 
         self.sidebar_width = max(180, self.WIDTH // 7)
         self.game_width = self.WIDTH - self.sidebar_width
@@ -138,7 +138,8 @@ class Visualizer:
                     img = pygame.image.load(path).convert_alpha()
                     print(f"  [visualizer] {label} loaded: {path}")
                     return img
-                except (pygame.error, FileNotFoundError):
+                except (pygame.error, FileNotFoundError) as e:
+                    print(e)
                     continue
         print(f"  [visualizer] No {label} image found, using fallback")
         return None
