@@ -114,8 +114,7 @@ class Simulation:
                     seen_drones.add(drone_id)
                     unique_active.append(drone_id)
 
-            max_passes = 5
-            for _ in range(max_passes):
+            for _ in range(5):
                 moved_this_pass = False
                 remaining: list[int] = []
 
@@ -150,7 +149,7 @@ class Simulation:
             for drone_id in range(drone_count):
                 if drone_id in in_transit:
                     source, destination, _ = in_transit[drone_id]
-                    snapshot[drone_id] = f"{source}-{destination}"
+                    snapshot[drone_id] = f"{destination}"
                 else:
                     snapshot[drone_id] = drone_positions[drone_id]
 
@@ -314,15 +313,13 @@ class Simulation:
         return True
 
     def print_output(self) -> None:
-        delivered: set[int] = set()
-        end_name = self.graph.end_zone.name
 
+        drone_path: dict[str, list[str]] = {}
+        delivered: set[int] = set()
         print()
         for turn_index in range(1, len(self.turns)):
             previous = self.turns[turn_index - 1]
             current = self.turns[turn_index]
-            moves: list[str] = []
-
             for drone_id in range(self.nb_drones):
                 if drone_id in delivered:
                     continue
@@ -330,14 +327,17 @@ class Simulation:
                 prev_pos = previous.get(drone_id, "")
                 curr_pos = current.get(drone_id, "")
 
-                if curr_pos != prev_pos:
-                    moves.append(f"D{drone_id + 1}-{curr_pos}")
+                if drone_id not in drone_path:
+                    drone_path[drone_id] = []
 
-                if curr_pos == end_name:
+                if prev_pos != curr_pos:
+                    drone_path[drone_id].append(curr_pos)
+
+                if curr_pos == self.graph.end_zone.name:
                     delivered.add(drone_id)
 
-            if moves:
-                print(" ".join(moves))
+        for d_id, path in drone_path.items():
+            print(f"D{d_id + 1} : {' -> '.join(path)}")
 
         print()
         print(f"Turns: {len(self.turns) - 1}")
