@@ -11,7 +11,7 @@ class Parser:
         self.graph: Graph | None = None
         self.start_coords = None
         self.end_coords = None
-        self.valid_zone_names = ("normal", "blocked", "restricted", "priority")
+        self.valid_zone_types = ("normal", "blocked", "restricted", "priority")
         self.valid_metadata_names = (
             "zone",
             "color",
@@ -167,6 +167,7 @@ class Parser:
                     meta_dict["max_link_capacity"],
                     line_num,
                 )
+
         self.graph.add_adjacency(z1, z2, max_cap)
         valid_connections.append(conn_tuple)
 
@@ -214,7 +215,7 @@ class Parser:
                     f"ERROR: line {line_num} — {key} must contain only alphabetic characters [ {value} ]"
                 )
 
-            elif key == "zone" and value not in self.valid_zone_names:
+            elif key == "zone" and value not in self.valid_zone_types:
                 raise ValueError(
                     f"ERROR: line {line_num} — [ {value} ] - Zone type must be one of: normal, blocked, restricted, priority"
                 )

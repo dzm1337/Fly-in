@@ -27,9 +27,6 @@ class PathFinder:
     def get_path_priority(self, path: list[str]) -> int:
         return sum(1 if self.is_priority(zone) else 0 for zone in path[1:])
 
-    def internal_nodes(self, path: list[str]) -> set[str]:
-        return set(path[1:-1])
-
     def path_bottleneck(self, path) -> int:
         return min(self.zone_bottleneck(path), self.link_bottleneck(path))
 
@@ -72,12 +69,12 @@ class PathFinder:
         shared zones and edges indicate potential congestion points where drones
         from different paths may compete for the same limited capacity.
         """
-        nodes = self.internal_nodes(path)
+        nodes = set(path[1:-1])
         edges = self.path_edges(path)
         penalty = 0
 
         for other_path in active_paths:
-            new_nodes = self.internal_nodes(other_path)
+            new_nodes = set(other_path[1:-1])
             new_edges = self.path_edges(other_path)
             penalty += len(nodes & new_nodes)
             penalty += len(edges & new_edges)
@@ -157,6 +154,59 @@ class PathFinder:
         waves = (drones_on_path + capacity - 1) // capacity
         return path_cost + (waves - 1)
 
+    def _yen(self, k) -> list[list[str]] | None:
+        path_1 = self._dijkstra(self.start, self.end)
+
+        if path_1 is None:
+            return None
+
+        shortest_paths: list[list[str]] = [path_1]
+        candidates = []
+
+        while len(shortest_paths) < k:
+            last = shortest_paths[-1]
+
+            for i in range(len(last) - 1):
+                spur_node = last[i]
+                root_path = last[: i + 1]
+
+                # edges that have been found and are already in use
+                banned_edges = set()
+                for path in shortest_paths:
+                    if len(path) > i + 1 and path[: i + 1] == root_path:
+                        banned_edges.add((path[i], path[i + 1]))
+
+                # all the nodes in exception of spur_node
+                banned_nodes = set(root_path[:-1])
+
+                spur_path = self._dijkstra(
+                    spur_node, self.end, banned_nodes, banned_edges
+                )
+
+                if spur_path:
+                    total_path = root_path[:-1] + spur_path
+                    if (
+                        len(total_path) == len(set(total_path))
+                        and total_path not in shortest_paths
+                        and not any(c[3] == total_path for c in candidates)
+                    ):
+                        candidates.append(
+                            (
+                                self.get_path_cost(total_path),
+                                -self.get_path_priority(total_path),
+                                len(total_path),
+                                total_path,
+                            )
+                        )
+
+            if not candidates:
+                break
+
+            candidates.sort(key=lambda x: (x[0], x[1], x[2]))
+            shortest_paths.append(candidates.pop(0)[3])
+
+        return shortest_paths
+
     def _assign(
         self, candidates: list[list[str]], drone_count: int
     ) -> list[list[str]]:
@@ -208,59 +258,6 @@ class PathFinder:
                 break
 
         return assigned
-
-    def _yen(self, k) -> list[list[str]] | None:
-        path_1 = self._dijkstra(self.start, self.end)
-
-        if path_1 is None:
-            return None
-
-        shortest_paths: list[list[str]] = [path_1]
-        candidates = []
-
-        while len(shortest_paths) < k:
-            last = shortest_paths[-1]
-
-            for i in range(len(last[:-1])):
-                spur_node = last[i]
-                root_path = last[: i + 1]
-
-                # edges that have been found and are already in use
-                banned_edges = set()
-                for path in shortest_paths:
-                    if len(path) > i + 1 and path[: i + 1] == root_path:
-                        banned_edges.add((path[i], path[i + 1]))
-
-                # all the nodes in exception of spur_node
-                banned_nodes = set(root_path[:-1])
-
-                spur_path = self._dijkstra(
-                    spur_node, self.end, banned_nodes, banned_edges
-                )
-
-                if spur_path:
-                    total_path = root_path[:-1] + spur_path
-                    if (
-                        len(total_path) == len(set(total_path))
-                        and total_path not in shortest_paths
-                        and not any(c[3] == total_path for c in candidates)
-                    ):
-                        candidates.append(
-                            (
-                                self.get_path_cost(total_path),
-                                -self.get_path_priority(total_path),
-                                len(total_path),
-                                total_path,
-                            )
-                        )
-
-            if not candidates:
-                break
-
-            candidates.sort(key=lambda x: (x[0], x[1], x[2]))
-            shortest_paths.append(candidates.pop(0)[3])
-
-        return shortest_paths
 
     def run(self) -> list[list[str]]:
         drone_count = self.graph.nb_drones
