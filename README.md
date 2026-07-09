@@ -452,6 +452,31 @@ Built with pygame, provides real-time animation.
 | Hard — Ultimate challenge | 15 | ≤ 45 | ✅ |
 | Challenger — Impossible Dream | 25 | ≤ 45 | 43 ✅ |
 
+
+## Example
+
+### Input file
+```
+nb_drones: 2
+start_hub: hub 0 0 [color=green]
+end_hub: goal 5 5 [color=yellow]
+hub: A 2 2 [zone=normal]
+connection: hub-A
+connection: A-goal
+```
+
+### Expected output
+```
+D1-A
+D2-A
+D1-goal
+D2-goal
+
+Turns: 2
+Delivered: 2 / 2
+```
+
+
 ## Resources
 
 **References:**
