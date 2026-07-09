@@ -66,7 +66,7 @@ def parse_args() -> Namespace:
     parser.add_argument(
         "--no-visualizer",
         action="store_true",
-        help="Run simulation without lauching the visualizer",
+        help="Run simulation without launching the visualizer",
     )
     parser.add_argument(
         "--no-output",
