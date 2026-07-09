@@ -2,7 +2,7 @@ install:
 	uv sync
 
 run:
-	uv run python -m src.main.py
+	uv run python -m src.main
 
 debug:
 	uv run python -m pdb -m src.main
