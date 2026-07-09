@@ -1,5 +1,5 @@
 import sys
-from argparse import ArgumentParser
+from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
 from src.algorithm import PathFinder
@@ -61,7 +61,7 @@ def pick_map() -> Path:
             sys.exit(0)
 
 
-def parse_args():
+def parse_args() -> Namespace:
     parser = ArgumentParser(description="FLY-IN - Drone Routing Simulator")
     parser.add_argument(
         "--no-visualizer",
@@ -81,7 +81,7 @@ def main() -> None:
     args = parse_args()
     try:
         path_to_file = pick_map()
-        parser = Parser(path_to_file)
+        parser = Parser(str(path_to_file))
         parser.assure_params()
 
         if parser.graph is None:

@@ -16,7 +16,7 @@ class MapConfig:
             exit(1)
 
     @staticmethod
-    def split_line(line_num: int, content: str) -> tuple[str, int]:
+    def split_line(line_num: int, content: str) -> tuple[str, str]:
         if ":" not in content:
             raise KeyError(
                 f"ERROR: line {line_num} — Every parameter must contain ':'"

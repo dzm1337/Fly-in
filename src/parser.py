@@ -1,8 +1,8 @@
 import re
 
-from src.graph import Graph
-from src.map_config import MapConfig
-from src.zone import Zone
+from src.core.graph import Graph
+from src.core.map_config import MapConfig
+from src.core.zone import Zone
 
 
 class Parser:
@@ -44,7 +44,8 @@ class Parser:
                 )
             else:
                 raise KeyError(
-                    f"ERROR: line {line_num} — Unknown parameter '{param_name}'"
+                    f"ERROR: line {line_num} — "
+                    f"Unknown parameter '{param_name}'"
                 )
 
     def _handle_nb_drones(
@@ -52,7 +53,8 @@ class Parser:
     ) -> None:
         if param_name != "nb_drones":
             raise ValueError(
-                f"ERROR: line {line_num} — Invalid name for parameter nb_drones [ {param_name} ]"
+                f"ERROR: line {line_num} — Invalid name "
+                f"for parameter nb_drones [ {param_name} ]"
             )
         nb_drones = self._int_conversion("nb_drones", param_value, line_num)
         self.graph = Graph()
@@ -68,7 +70,8 @@ class Parser:
         parts = self._clean_parts(param_value)
         if len(parts) < 3:
             raise ValueError(
-                f"ERROR: line {line_num} — Missing required fields for hub. Expected: <name> <x> <y>"
+                f"ERROR: line {line_num} — Missing required "
+                "fields for hub. Expected: <name> <x> <y>"
             )
         name, x_raw, y_raw = parts[0], parts[1], parts[2]
         metadata_items = parts[3:]
@@ -85,9 +88,9 @@ class Parser:
         coords = (x, y)
 
         if param_name == "start_hub":
-            self.start_coords = coords
+            self.start_coords = coords  # type: ignore[assignment]
         elif param_name == "end_hub":
-            self.end_coords = coords
+            self.end_coords = coords  # type: ignore[assignment]
 
         if (
             self.start_coords
@@ -95,7 +98,8 @@ class Parser:
             and self.start_coords == self.end_coords
         ):
             raise ValueError(
-                f"ERROR: line {line_num} — start_hub and end_hub can not have the same coordinates"
+                f"ERROR: line {line_num} — start_hub and end_hub "
+                "can not have the same coordinates"
             )
 
         if metadata_items:
@@ -110,6 +114,9 @@ class Parser:
             zone.apply_metadata(meta_dict)
 
         zone_names.append(name)
+
+        if self.graph is None:
+            raise ValueError("ERROR: Graph not initialized")
 
         self.graph.add_zone(
             zone,
@@ -135,20 +142,23 @@ class Parser:
 
         if "-" not in connection_str:
             raise KeyError(
-                f"ERROR: line {line_num} — Connection must use '-': <zone1>-<zone2>"
+                f"ERROR: line {line_num} — Connection must use '-': "
+                "<zone1>-<zone2>"
             )
 
         z1, z2 = connection_str.split("-", maxsplit=1)
 
         if z1 not in zone_names or z2 not in zone_names:
             raise KeyError(
-                f"ERROR: line {line_num} — Connection references undefined zone: '{connection_str}'"
+                f"ERROR: line {line_num} — Connection "
+                f"references undefined zone: '{connection_str}'"
             )
 
         conn_tuple = tuple(sorted([z1, z2]))
         if conn_tuple in valid_connections:
             raise KeyError(
-                f"ERROR: line {line_num} — The same connection must not appear more than once [ {connection_str} ]"
+                f"ERROR: line {line_num} — The same connection must "
+                f"not appear more than once [ {connection_str} ]"
             )
 
         max_cap = 1
@@ -168,8 +178,11 @@ class Parser:
                     line_num,
                 )
 
+        if self.graph is None:
+            raise ValueError("ERROR: Graph not initialized.")
+
         self.graph.add_adjacency(z1, z2, max_cap)
-        valid_connections.append(conn_tuple)
+        valid_connections.append(conn_tuple)  # type: ignore[arg-type]
 
     def _int_conversion(self, label: str, value: str, line_num: int) -> int:
         try:
@@ -179,13 +192,15 @@ class Parser:
             return val
         except (ValueError, TypeError):
             raise ValueError(
-                f"ERROR: line {line_num} — {label} must be a positive integer [ {value} ]"
+                f"ERROR: line {line_num} — {label} "
+                f"must be a positive integer [ {value} ]"
             )
 
     def _validate_zone_name(self, name: str, line_num: int) -> None:
         if re.search(r"[ \-]", name):
             raise ValueError(
-                f"ERROR: line {line_num} — zone name '{name}' contains invalid character ' ' or '-'"
+                f"ERROR: line {line_num} — zone name '{name}' "
+                "contains invalid character ' ' or '-'"
             )
 
     def _validate_metadata_block(
@@ -193,13 +208,15 @@ class Parser:
     ) -> None:
         if type_metadata not in ("hub", "connection"):
             raise ValueError(
-                f"ERROR: line {line_num} — Invalid name for metadata block type '{type_metadata}'."
+                f"ERROR: line {line_num} — Invalid name for "
+                f"metadata block type '{type_metadata}'."
             )
 
         for item in items:
             if "=" not in item:
                 raise ValueError(
-                    f"ERROR: line {line_num} — Metadata block must be syntactically valid (key=value) [ {item} ]."
+                    f"ERROR: line {line_num} — Metadata block "
+                    f"must be syntactically valid (key=value) [ {item} ]."
                 )
 
             item_splitted = item.split("=", 1)
@@ -207,17 +224,20 @@ class Parser:
 
             if key not in self.valid_metadata_names:
                 raise ValueError(
-                    f"ERROR: line {line_num} — Invalid parameter name '{key}' in metadata block."
+                    f"ERROR: line {line_num} — Invalid parameter name "
+                    f"'{key}' in metadata block."
                 )
 
             if key == "color" and not value.isalpha():
                 raise ValueError(
-                    f"ERROR: line {line_num} — {key} must contain only alphabetic characters [ {value} ]"
+                    f"ERROR: line {line_num} — {key} must contain "
+                    f"only alphabetic characters [ {value} ]"
                 )
 
             elif key == "zone" and value not in self.valid_zone_types:
                 raise ValueError(
-                    f"ERROR: line {line_num} — [ {value} ] - Zone type must be one of: normal, blocked, restricted, priority"
+                    f"ERROR: line {line_num} — [ {value} ] - Zone type "
+                    f"must be one of: normal, blocked, restricted, priority"
                 )
 
             elif key in ("max_drones", "max_link_capacity"):
@@ -231,7 +251,8 @@ class Parser:
 
         if start_hub != 1 or end_hub != 1:
             raise ValueError(
-                f"ERROR: Invalid amount for parameter(s) StartHub [{start_hub}] | EndHub [{end_hub}]. Exactly 1 of each required."
+                f"ERROR: Invalid amount for parameter(s) StartHub [{start_hub}"
+                f"] | EndHub [{end_hub}]. Exactly 1 of each required."
             )
 
     def _clean_parts(self, parts: str) -> list[str]:

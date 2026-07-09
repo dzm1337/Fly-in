@@ -1,4 +1,5 @@
-from src.graph import Graph
+from src.core.graph import Graph
+from src.core.zone import Zone
 
 
 class Simulation:
@@ -23,13 +24,13 @@ class Simulation:
         current_index = path_indices[drone_id]
 
         return sum(
-            int(zones[name].get_cost()) for name in path[current_index + 1 :]
+            int(zones[name].get_cost()) for name in path[current_index + 1:]
         )
 
     def run(self) -> list[dict[int, str]]:
         drone_count = self.nb_drones
-        start_name = self.graph.start_zone.name
-        end_name = self.graph.end_zone.name
+        start_name = self.graph.start_zone.name  # type: ignore[union-attr]
+        end_name = self.graph.end_zone.name  # type: ignore[union-attr]
         zones = self.graph.get_zones()
 
         path_indices: dict[int, int] = {
@@ -55,15 +56,15 @@ class Simulation:
             for drone_id, (
                 source,
                 destination,
-                remaining,
+                turns_left,
             ) in in_transit.items():
-                if remaining <= 1:
+                if turns_left <= 1:
                     arriving[drone_id] = destination
                 else:
                     new_transit[drone_id] = (
                         source,
                         destination,
-                        remaining - 1,
+                        turns_left - 1,
                     )
 
             in_transit = new_transit
@@ -116,7 +117,7 @@ class Simulation:
 
             for _ in range(5):
                 moved_this_pass = False
-                remaining: list[int] = []
+                not_moved: list[int] = []
 
                 for drone_id in unique_active:
                     if drone_id in moved_this_turn:
@@ -138,11 +139,11 @@ class Simulation:
                         moved_this_pass = True
                     else:
                         if drone_id not in moved_this_turn:
-                            remaining.append(drone_id)
+                            not_moved.append(drone_id)
 
-                unique_active = remaining
+                unique_active = not_moved
 
-                if not moved_this_pass or not remaining:
+                if not moved_this_pass or not not_moved:
                     break
 
             snapshot: dict[int, str] = {}
@@ -162,7 +163,7 @@ class Simulation:
         drone_id: int,
         drone_positions: dict[int, str],
         path_indices: dict[int, int],
-        zones: dict[str, object],
+        zones: dict[str, Zone],
         zone_occupancy: dict[str, int],
         connection_usage: dict[tuple[str, str], int],
         in_transit: dict[int, tuple[str, str, int]],
@@ -211,7 +212,7 @@ class Simulation:
 
         swap_drone = None
 
-        # CASE 1: destination is full i will try a fucking swap
+        # CASE 1: destination is full, try a swap
         if occ >= max_cap:
             for other_id, other_pos in drone_positions.items():
                 if (
@@ -239,14 +240,14 @@ class Simulation:
                 ):
                     continue
 
-                # swap uses the same edge for 2 vertices
+                # swap uses the same edge for 2 movements
                 if connection_usage.get(edge_key, 0) + 2 > link_cap:
                     continue
 
                 swap_drone = other_id
                 break
 
-            # if there is a swap valid execute and return
+            # if there is a valid swap, execute and return
             if swap_drone is not None:
                 other_idx = path_indices[swap_drone]
                 connection_usage[edge_key] = (
@@ -269,7 +270,7 @@ class Simulation:
 
                 return True
 
-            # if it is here there's no swap valid and the zone is full
+            # no valid swap and zone is full
             return False
 
         # CASE 2: destination has room (Normal Move)
@@ -281,9 +282,10 @@ class Simulation:
         if cand_zone.zone_type == "restricted":
             incoming = sum(
                 1
-                for _, dest, remaining in in_transit.values()
-                if dest == candidate and remaining == 1
+                for _, dest, turns_left in in_transit.values()
+                if dest == candidate and turns_left == 1
             )
+
             future_occupancy = zone_occupancy.get(candidate, 0) + incoming
 
             if future_occupancy >= max_cap:
@@ -294,6 +296,7 @@ class Simulation:
             zone_occupancy[current] = max(
                 0, zone_occupancy.get(current, 0) - 1
             )
+
             in_transit[drone_id] = (current, candidate, 1)
             moved_this_turn.add(drone_id)
             return True
@@ -313,9 +316,11 @@ class Simulation:
         return True
 
     def print_output(self) -> None:
-
-        drone_path: dict[str, list[str]] = {}
+        """Print the path each drone took during the simulation."""
+        drone_path: dict[int, list[str]] = {}
         delivered: set[int] = set()
+        end_name = self.graph.end_zone.name  # type: ignore[union-attr]
+
         print()
         for turn_index in range(1, len(self.turns)):
             previous = self.turns[turn_index - 1]
@@ -333,7 +338,7 @@ class Simulation:
                 if prev_pos != curr_pos:
                     drone_path[drone_id].append(curr_pos)
 
-                if curr_pos == self.graph.end_zone.name:
+                if curr_pos == end_name:
                     delivered.add(drone_id)
 
         for d_id, path in drone_path.items():
@@ -344,6 +349,14 @@ class Simulation:
         print(f"Delivered: {len(delivered)} / {self.nb_drones}")
 
     def get_stats(self) -> dict[str, int]:
+        """Return simulation statistics."""
+        if self.graph.end_zone is None:
+            return {
+                "total_turns": 0,
+                "delivered": 0,
+                "nb_drones": self.nb_drones,
+            }
+
         end_name = self.graph.end_zone.name
         delivered = 0
 

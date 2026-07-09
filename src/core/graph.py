@@ -1,4 +1,4 @@
-from src.zone import Zone
+from src.core.zone import Zone
 
 
 class Graph:

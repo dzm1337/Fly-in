@@ -2,10 +2,10 @@ install:
 	uv sync
 
 run:
-	uv run python -m src
+	uv run python src.main
 
 debug:
-	uv run python -m pdb -m src
+	uv run python -m pdb -m src.main
 
 clean:
 	rm -rf __pycache__ .pytest_cache .mypy_cache .uv

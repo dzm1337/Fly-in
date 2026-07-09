@@ -10,3 +10,5 @@ dependencies = [
     "flake8",
     "mypy",
 ]
+[tool.pytest.ini_options]
+pythonpath = ["."]

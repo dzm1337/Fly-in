@@ -7,7 +7,7 @@ class Zone:
         self.color = "none"
         self.max_drones = 1
 
-    def apply_metadata(self, metadata: dict) -> None:
+    def apply_metadata(self, metadata: dict[str, str]) -> None:
         if "zone" in metadata:
             self.zone_type = metadata["zone"]
         if "color" in metadata:
