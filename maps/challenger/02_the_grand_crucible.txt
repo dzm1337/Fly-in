@@ -1,0 +1,170 @@
+# CHALLENGER LEVEL 2: THE GRAND CRUCIBLE
+# A benchmark map engineered to stress routing *choices*, not just path length.
+#
+# Why it is hard:
+#   * Five parallel "rivers" of SIMILAR length but very different
+#     cost/capacity profiles reconverge on a wide drain.
+#       - GOLD  : priority (cheapest, cost 1.0) but cap 1  -> the TRAP.
+#                 A shortest-path router sends every drone here and
+#                 serializes through a 1-wide pipe.
+#       - CYAN  : normal, cap 3, reliable mid-throughput.
+#       - LIME  : normal, cap 2, the fewest hops.
+#       - RED   : restricted (cost 2.0, slow transit) but cap 2.
+#       - BLUE  : normal, cap 3, the long way around.
+#   * The rivers are cross-linked at two points, so there are MANY
+#     near-equal-cost routes (several valid solutions of similar length).
+#   * Tempting detours: a priority dead-end off GOLD, a restricted
+#     dead-end off RED, a time-wasting loop off CYAN, and a scenic
+#     reconnecting bypass off BLUE.
+#   * Wide start + wide goal: the rivers (not the endpoints) are the
+#     binding bottleneck, so how the router BALANCES load across them
+#     is what determines makespan. Pile on GOLD = disaster; balance
+#     proportional to throughput = optimal.
+#
+# A naive shortest-path (congestion 0) should do dramatically worse than
+# a throughput-aware router here.
+
+nb_drones: 48
+
+# === START PLAZA ===
+start_hub: start 0 0 [color=green max_drones=48]
+
+# === ENTRY GATES (5 parallel exits from start, wide) ===
+hub: gate_g 2 6 [color=orange max_drones=3]
+hub: gate_c 2 3 [color=orange max_drones=3]
+hub: gate_l 2 0 [color=orange max_drones=3]
+hub: gate_r 2 -3 [color=orange max_drones=3]
+hub: gate_b 2 -6 [color=orange max_drones=3]
+
+# === RIVER GOLD — priority speedway: SHORTEST & cheapest but cap 1 (THE TRAP) ===
+hub: g1 4 6 [zone=priority color=gold max_drones=1]
+hub: g2 6 6 [zone=priority color=gold max_drones=1]
+hub: g3 8 6 [zone=priority color=gold max_drones=1]
+hub: g4 10 6 [zone=priority color=gold max_drones=1]
+# gold dead-end lure (priority, looks cheap, goes nowhere)
+hub: gt1 8 8 [zone=priority color=gold max_drones=1]
+hub: gt2 10 8 [zone=priority color=gold max_drones=1]
+hub: gdead 12 8 [color=black max_drones=1]
+
+# === RIVER CYAN — normal, wide, reliable ===
+hub: c1 4 3 [color=cyan max_drones=3]
+hub: c2 6 3 [color=cyan max_drones=3]
+hub: c3 8 3 [color=cyan max_drones=3]
+hub: c4 10 3 [color=cyan max_drones=3]
+hub: c5 12 3 [color=cyan max_drones=3]
+# cyan loop (time-waster if entered)
+hub: lp1 7 5 [color=purple max_drones=2]
+hub: lp2 9 5 [color=purple max_drones=2]
+
+# === RIVER LIME — normal, cap 2, similar length to CYAN ===
+hub: l1 4 0 [color=lime max_drones=2]
+hub: l2 6 0 [color=lime max_drones=2]
+hub: l3 8 0 [color=lime max_drones=2]
+hub: l4 10 0 [color=lime max_drones=2]
+hub: l5 12 0 [color=lime max_drones=2]
+
+# === RIVER RED — restricted: expensive + slow transit, parallel capacity ===
+hub: r1 4 -3 [zone=restricted color=red max_drones=2]
+hub: r2 6 -3 [zone=restricted color=red max_drones=2]
+hub: r3 8 -3 [zone=restricted color=red max_drones=2]
+hub: r4 10 -3 [zone=restricted color=red max_drones=2]
+# red dead-end lure
+hub: rt1 8 -5 [zone=restricted color=darkred max_drones=1]
+hub: rdead 10 -5 [color=black max_drones=1]
+
+# === RIVER BLUE — normal, wide, the long way around ===
+hub: b1 4 -6 [color=blue max_drones=3]
+hub: b2 6 -6 [color=blue max_drones=3]
+hub: b3 8 -6 [color=blue max_drones=3]
+hub: b4 10 -6 [color=blue max_drones=3]
+hub: b5 12 -6 [color=blue max_drones=3]
+hub: b6 14 -6 [color=blue max_drones=3]
+# blue scenic bypass (reconnects, but longer)
+hub: bs1 12 -8 [color=indigo max_drones=2]
+hub: bs2 14 -8 [color=indigo max_drones=2]
+
+# === CONVERGENCE (wide) ===
+hub: conv 16 0 [color=violet max_drones=16]
+
+# === FINAL DRAIN (wide on purpose — rivers are the bottleneck) ===
+hub: fin1 18 0 [color=orange max_drones=12]
+hub: fin2 20 0 [color=orange max_drones=12]
+end_hub: goal 22 0 [color=rainbow max_drones=48]
+
+# === CONNECTIONS ===
+
+# start -> gates
+connection: start-gate_g [max_link_capacity=3]
+connection: start-gate_c [max_link_capacity=3]
+connection: start-gate_l [max_link_capacity=3]
+connection: start-gate_r [max_link_capacity=3]
+connection: start-gate_b [max_link_capacity=3]
+
+# gates -> river heads
+connection: gate_g-g1
+connection: gate_c-c1
+connection: gate_l-l1
+connection: gate_r-r1
+connection: gate_b-b1
+
+# river gold
+connection: g1-g2
+connection: g2-g3
+connection: g3-g4
+connection: g3-gt1
+connection: gt1-gt2
+connection: gt2-gdead
+
+# river cyan
+connection: c1-c2
+connection: c2-c3
+connection: c3-c4
+connection: c4-c5
+connection: c3-lp1
+connection: lp1-lp2
+connection: lp2-c4
+
+# river lime
+connection: l1-l2
+connection: l2-l3
+connection: l3-l4
+connection: l4-l5
+
+# river red
+connection: r1-r2
+connection: r2-r3
+connection: r3-r4
+connection: r3-rt1
+connection: rt1-rdead
+
+# river blue
+connection: b1-b2
+connection: b2-b3
+connection: b3-b4
+connection: b4-b5
+connection: b5-b6
+connection: b5-bs1
+connection: bs1-bs2
+connection: bs2-b6
+
+# cross-links — create many near-equal-cost alternative routes
+connection: g2-c2
+connection: c2-l2
+connection: l2-r2
+connection: r2-b2
+connection: g4-c4
+connection: c4-l4
+connection: l4-r4
+connection: c4-r4
+
+# river tails -> convergence
+connection: g4-conv
+connection: c5-conv
+connection: l5-conv
+connection: r4-conv
+connection: b6-conv
+
+# final drain (wide)
+connection: conv-fin1 [max_link_capacity=12]
+connection: fin1-fin2 [max_link_capacity=12]
+connection: fin2-goal [max_link_capacity=12]
