@@ -83,7 +83,7 @@ def _dijkstra(
 ) -> list[str] | None:
 ```
 
-These are used by [[Yen K-Shortest Paths]] to force the algorithm to find alternative routes by blocking certain zones and connections.
+These are used by [[Yen's K-Shortest Paths]] to force the algorithm to find alternative routes by blocking certain zones and connections.
 
 **Rules:**
 - Banned nodes are skipped, except `start` and `end`

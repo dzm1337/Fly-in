@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Algorithm/Dijkstra.md",
+                "file": "Algorithm/Yen's K-Shortest Paths.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Dijkstra"
+              "title": "Yen's K-Shortest Paths"
             }
           },
           {
@@ -27,12 +27,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Simulation/Zone Types.md",
+                "file": "README.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Zone Types"
+              "title": "README"
             }
           }
         ]
@@ -199,7 +199,16 @@
   },
   "active": "819698e2c593360f",
   "lastOpenFiles": [
+    "Algorithm/Dijkstra.md",
     "Simulation/Zone Types.md",
+    "Concepts/Overlap Penalty.md",
+    "README.md",
+    "Visualizer.md",
+    "Concepts/Bottleneck.md",
+    "Algorithm/Yen's K-Shortest Paths.md",
+    "Algorithm/PathFinder Overview.md",
+    "Algorithm/Assign.md",
+    "Yen K-Shortest Paths.md",
     "Simulation/Movement Rules.md",
     "Simulation/Simulation Overview.md",
     "Simulation/Projected Finished.md",
@@ -210,14 +219,8 @@
     "Project Overview.md",
     "Core/Graph.md",
     "Concepts/Wave Model.md",
-    "Concepts/Overlap Penalty.md",
-    "Concepts/Bottleneck.md",
     "Concepts/Projected Finish.md",
     "Concepts/Project Finished.md",
-    "Algorithm/Yen's K-Shortest Paths.md",
-    "Algorithm/PathFinder Overview.md",
-    "Algorithm/Dijkstra.md",
-    "Algorithm/Assign.md",
     "Drone Assignment.md",
     "Algorithm/Yen K-Shortest Paths.md",
     "Core",

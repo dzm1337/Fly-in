@@ -9,7 +9,7 @@ tags: [fly-in, algorithm, pathfinding]
 
 Yen's algorithm generates the **k shortest loopless paths** between two nodes in a graph.
 
-In this project, it is used to produce multiple candidate routes that the [[Drone Assignment]] step can distribute drones across.
+In this project, it is used to produce multiple candidate routes that the [[Assign]] step can distribute drones across.
 
 ## Why not just use Dijkstra?
 

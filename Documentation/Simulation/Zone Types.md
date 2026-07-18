@@ -32,11 +32,11 @@ Standard zone with no special behavior. Drones move through it instantly in 1 tu
 
 A preferred zone.
 
-| Property | Value |
-|---|---|
-| Movement cost | 1 turn |
-| Accessible | ✅ |
-| Preferred | ✅ highest |
+| Property      | Value     |
+| ------------- | --------- |
+| Movement cost | 1 turn    |
+| Accessible    | ✅         |
+| Preferred     | ✅ highest |
 
 Same cost as `normal`, but [[Dijkstra]] actively prefers paths that pass through more `priority` zones when costs are equal.
 
